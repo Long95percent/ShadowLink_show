@@ -1,0 +1,387 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+ * Ambient theme defaults — these are the Liquid Glass palette. The ambient
+ * engine overwrites these at runtime via style.setProperty(…) when the effective
+ * theme changes, so switching to a dark mode preset is purely variable-driven.
+ *
+ * Theme-conditional rules below use [data-theme='xyz'] on <html>, which the
+ * engine sets on every theme change.
+ */
+:root {
+  /* Primary palette (RGB triplets — iOS system blue family) */
+  --color-primary-50: 234 243 255;
+  --color-primary-100: 213 232 255;
+  --color-primary-200: 173 211 255;
+  --color-primary-300: 122 183 255;
+  --color-primary-400: 71 154 255;
+  --color-primary-500: 0 122 255;
+  --color-primary-600: 0 98 204;
+  --color-primary-700: 0 73 153;
+  --color-primary-800: 0 49 102;
+  --color-primary-900: 0 24 51;
+
+  /* Semantic colors — light glass palette */
+  --color-bg: #F5F6FA;
+  --color-surface: #FFFFFF;
+  --color-surface-secondary: #F0F2F8;
+  --color-surface-tertiary: #E4E8F0;
+  --color-text: #1D1D1F;
+  --color-text-muted: #6E6E73;
+  --color-accent: #AF52DE;
+  --color-primary: #007AFF;
+  --color-primary-light: #5AC8FA;
+  --color-primary-dark: #0051D5;
+
+  /* Gradient — pastel iridescent */
+  --gradient-from: #FF9AA2;
+  --gradient-to: #A8C7FF;
+
+  /* Iridescent multi-stop (used by glass borders / highlights) */
+  --iridescent:
+    linear-gradient(
+      135deg,
+      #FFB5A7 0%,
+      #FFDDAA 17%,
+      #FFF5B8 33%,
+      #C8F2D2 50%,
+      #AEDFF7 67%,
+      #C8B9FF 83%,
+      #F5B8E4 100%
+    );
+  --iridescent-conic:
+    conic-gradient(
+      from 120deg,
+      #FFB5A7,
+      #FFDDAA,
+      #FFF5B8,
+      #C8F2D2,
+      #AEDFF7,
+      #C8B9FF,
+      #F5B8E4,
+      #FFB5A7
+    );
+
+  /* Typography */
+  --font-sans: 'Inter';
+  --font-mono: 'JetBrains Mono';
+
+  /* Layout */
+  --sidebar-width: 280px;
+  --panel-ratio-agent: 6;
+  --panel-ratio-dialog: 4;
+
+  /* Ambient */
+  --ambient-transition: 600ms;
+  --ambient-type: particles;
+  --ambient-bg-effect: gradient_shift;
+}
+
+/* Dark-theme color-scheme hint for all non-glass presets */
+:where(html[data-theme='general'],
+       html[data-theme='code-dev'],
+       html[data-theme='paper-reading'],
+       html[data-theme='creative-writing'],
+       html[data-theme='data-analysis'],
+       html[data-theme='project-management']) {
+  color-scheme: dark;
+}
+
+:where(html[data-theme='liquid-glass']) {
+  color-scheme: light;
+}
+
+/* ===== Base layer — global resets using CSS vars ===== */
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    @apply text-foreground antialiased;
+    font-family: var(--font-sans), 'Inter', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    overflow: hidden;
+    background-color: var(--color-bg);
+  }
+
+  /* Pastel iridescent background only under Liquid Glass. Dark themes get a
+     flat background from var(--color-bg). */
+  html[data-theme='liquid-glass'] body {
+    background-image:
+      radial-gradient(circle at 12% 8%, rgba(255, 214, 224, 0.55) 0%, transparent 42%),
+      radial-gradient(circle at 88% 12%, rgba(212, 229, 255, 0.55) 0%, transparent 46%),
+      radial-gradient(circle at 30% 92%, rgba(232, 221, 255, 0.45) 0%, transparent 50%),
+      radial-gradient(circle at 78% 78%, rgba(200, 242, 210, 0.35) 0%, transparent 50%);
+    background-attachment: fixed;
+  }
+
+  code, pre, kbd, samp {
+    font-family: var(--font-mono), 'JetBrains Mono', 'Fira Code', monospace;
+  }
+
+  /* Scrollbar — glass-friendly default */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.12);
+    border-radius: 4px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(0, 0, 0, 0.22);
+    background-clip: padding-box;
+  }
+
+  /* Dark presets get the legacy scrollbar feel */
+  html[data-theme='general'] ::-webkit-scrollbar-thumb,
+  html[data-theme='code-dev'] ::-webkit-scrollbar-thumb,
+  html[data-theme='paper-reading'] ::-webkit-scrollbar-thumb,
+  html[data-theme='creative-writing'] ::-webkit-scrollbar-thumb,
+  html[data-theme='data-analysis'] ::-webkit-scrollbar-thumb,
+  html[data-theme='project-management'] ::-webkit-scrollbar-thumb {
+    background: var(--color-surface-tertiary);
+    border: none;
+  }
+}
+
+/* ===== Component layer — reusable utilities ===== */
+@layer components {
+  .ambient-gradient {
+    background: linear-gradient(135deg, var(--gradient-from), var(--gradient-to));
+  }
+
+  .ambient-gradient-text {
+    background: linear-gradient(135deg, var(--gradient-from), var(--gradient-to));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  /* ── Liquid Glass primitives ──────────────────────────────────────────
+     Each class has a light-glass rendering as the default, with fallbacks
+     under dark-mode themes that revert to solid surface styling. This means
+     components can use `.glass-card` unconditionally — the look adapts to
+     whichever theme is active. */
+
+  .glass-card {
+    background: rgba(255, 255, 255, 0.6);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.7),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.18),
+      0 8px 32px -12px rgba(15, 23, 42, 0.12),
+      0 2px 8px -4px rgba(15, 23, 42, 0.06);
+    border-radius: 1.25rem;
+  }
+
+  .glass-panel {
+    background: rgba(255, 255, 255, 0.55);
+    backdrop-filter: blur(32px) saturate(180%);
+    -webkit-backdrop-filter: blur(32px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.6),
+      0 1px 24px -4px rgba(15, 23, 42, 0.08);
+  }
+
+  .glass-chip {
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(16px) saturate(170%);
+    -webkit-backdrop-filter: blur(16px) saturate(170%);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.75),
+      0 2px 8px -2px rgba(15, 23, 42, 0.08);
+    border-radius: 9999px;
+  }
+
+  /* Dark-mode fallbacks for the glass primitives */
+  html[data-theme='general'] .glass-card,
+  html[data-theme='code-dev'] .glass-card,
+  html[data-theme='paper-reading'] .glass-card,
+  html[data-theme='creative-writing'] .glass-card,
+  html[data-theme='data-analysis'] .glass-card,
+  html[data-theme='project-management'] .glass-card {
+    background: var(--color-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: 1px solid var(--color-surface-tertiary);
+    box-shadow: none;
+    border-radius: 0.75rem;
+  }
+
+  html[data-theme='general'] .glass-panel,
+  html[data-theme='code-dev'] .glass-panel,
+  html[data-theme='paper-reading'] .glass-panel,
+  html[data-theme='creative-writing'] .glass-panel,
+  html[data-theme='data-analysis'] .glass-panel,
+  html[data-theme='project-management'] .glass-panel {
+    background: var(--color-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: 1px solid var(--color-surface-tertiary);
+    box-shadow: none;
+  }
+
+  html[data-theme='general'] .glass-chip,
+  html[data-theme='code-dev'] .glass-chip,
+  html[data-theme='paper-reading'] .glass-chip,
+  html[data-theme='creative-writing'] .glass-chip,
+  html[data-theme='data-analysis'] .glass-chip,
+  html[data-theme='project-management'] .glass-chip {
+    background: var(--color-surface-secondary);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: 1px solid var(--color-surface-tertiary);
+    box-shadow: none;
+  }
+
+  /* Iridescent rainbow rim — decorative, works on both themes */
+  .iridescent-border {
+    position: relative;
+  }
+  .iridescent-border::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--iridescent-conic);
+    -webkit-mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    -webkit-mask-composite: xor;
+            mask-composite: exclude;
+    pointer-events: none;
+    opacity: 0.85;
+  }
+
+  .iridescent-text {
+    background: var(--iridescent);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .iridescent-glow {
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.5),
+      0 0 24px -4px rgba(255, 154, 162, 0.55),
+      0 0 32px -8px rgba(168, 199, 255, 0.55),
+      0 0 48px -16px rgba(200, 185, 255, 0.55);
+  }
+
+  /* Legacy surface utilities — glass by default, revert to solid on dark themes */
+  .surface-card {
+    background: rgba(255, 255, 255, 0.6);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: 1rem;
+  }
+
+  .surface-card-hover {
+    background: rgba(255, 255, 255, 0.6);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: 1rem;
+    transition: border-color 200ms ease, background-color 200ms ease, box-shadow 200ms ease;
+  }
+
+  .surface-card-hover:hover {
+    border-color: rgba(0, 122, 255, 0.35);
+    background: rgba(255, 255, 255, 0.78);
+    box-shadow: 0 12px 40px -12px rgba(15, 23, 42, 0.15);
+  }
+
+  html[data-theme='general'] .surface-card,
+  html[data-theme='code-dev'] .surface-card,
+  html[data-theme='paper-reading'] .surface-card,
+  html[data-theme='creative-writing'] .surface-card,
+  html[data-theme='data-analysis'] .surface-card,
+  html[data-theme='project-management'] .surface-card,
+  html[data-theme='general'] .surface-card-hover,
+  html[data-theme='code-dev'] .surface-card-hover,
+  html[data-theme='paper-reading'] .surface-card-hover,
+  html[data-theme='creative-writing'] .surface-card-hover,
+  html[data-theme='data-analysis'] .surface-card-hover,
+  html[data-theme='project-management'] .surface-card-hover {
+    background: var(--color-surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: 1px solid var(--color-surface-tertiary);
+    box-shadow: none;
+  }
+
+  html[data-theme='general'] .surface-card-hover:hover,
+  html[data-theme='code-dev'] .surface-card-hover:hover,
+  html[data-theme='paper-reading'] .surface-card-hover:hover,
+  html[data-theme='creative-writing'] .surface-card-hover:hover,
+  html[data-theme='data-analysis'] .surface-card-hover:hover,
+  html[data-theme='project-management'] .surface-card-hover:hover {
+    border-color: var(--color-primary);
+    background: var(--color-surface-secondary);
+  }
+}
+
+/* ===== Utility layer ===== */
+@layer utilities {
+  .transition-ambient {
+    transition-duration: var(--ambient-transition);
+    transition-timing-function: ease-in-out;
+  }
+}
+
+/* ===== Markdown prose overrides for Liquid Glass ============================
+ * Tailwind Typography's `prose-invert` assumes a dark surface. Under liquid-glass
+ * we re-point its CSS variables so `<ReactMarkdown>` renders stay readable on white.
+ * Under dark themes the browser uses prose-invert's native dark values. */
+html[data-theme='liquid-glass'] .prose-invert {
+  --tw-prose-body: #1D1D1F;
+  --tw-prose-headings: #1D1D1F;
+  --tw-prose-lead: #3A3A3C;
+  --tw-prose-links: #007AFF;
+  --tw-prose-bold: #1D1D1F;
+  --tw-prose-counters: #6E6E73;
+  --tw-prose-bullets: #C5C5C7;
+  --tw-prose-hr: #E4E8F0;
+  --tw-prose-quotes: #2C2C2E;
+  --tw-prose-quote-borders: #E4E8F0;
+  --tw-prose-captions: #6E6E73;
+  --tw-prose-code: #1D1D1F;
+  --tw-prose-pre-code: #1D1D1F;
+  --tw-prose-pre-bg: rgba(255, 255, 255, 0.6);
+  --tw-prose-th-borders: #E4E8F0;
+  --tw-prose-td-borders: #F0F2F8;
+  --tw-prose-invert-body: #1D1D1F;
+  --tw-prose-invert-headings: #1D1D1F;
+  --tw-prose-invert-links: #007AFF;
+  --tw-prose-invert-bold: #1D1D1F;
+  --tw-prose-invert-counters: #6E6E73;
+  --tw-prose-invert-bullets: #C5C5C7;
+  --tw-prose-invert-hr: #E4E8F0;
+  --tw-prose-invert-quotes: #2C2C2E;
+  --tw-prose-invert-quote-borders: #E4E8F0;
+  --tw-prose-invert-captions: #6E6E73;
+  --tw-prose-invert-code: #1D1D1F;
+  --tw-prose-invert-pre-code: #1D1D1F;
+  --tw-prose-invert-pre-bg: rgba(255, 255, 255, 0.6);
+  --tw-prose-invert-th-borders: #E4E8F0;
+  --tw-prose-invert-td-borders: #F0F2F8;
+}

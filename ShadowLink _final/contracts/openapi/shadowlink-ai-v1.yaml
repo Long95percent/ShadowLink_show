@@ -1,0 +1,552 @@
+openapi: 3.0.3
+info:
+  title: ShadowLink AI Service (Python FastAPI)
+  description: |
+    与 `shadowlink-ai` 对齐的 HTTP 契约草稿。统一响应包装为 `Result`（success/code/message/data/timestamp）。
+    流式接口见 `../streaming-agent-sse.md`。
+  version: "1.0.0"
+
+servers:
+  - url: http://localhost:8000
+    description: 本地 Python AI 直连
+  - url: http://localhost:3000
+    description: 经前端 Vite（仅说明；实际 /v1 代理到 8000）
+
+tags:
+  - name: health
+  - name: agent
+  - name: rag
+  - name: mcp
+  - name: file
+  - name: settings
+  - name: system
+
+paths:
+  /health:
+    get:
+      tags: [health]
+      summary: 存活探针
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result_Health"
+
+  /ready:
+    get:
+      tags: [health]
+      summary: 就绪探针
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result_Ready"
+
+  /v1/agent/chat:
+    post:
+      tags: [agent]
+      summary: Agent 非流式对话
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result_AgentResponse"
+
+  /v1/agent/stream:
+    post:
+      tags: [agent]
+      summary: Agent SSE 流式（与 chat/stream 等价之一）
+      description: 返回 text/event-stream，帧格式见 streaming-agent-sse.md
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentRequest"
+      responses:
+        "200":
+          description: SSE
+          content:
+            text/event-stream:
+              schema:
+                type: string
+
+  /v1/agent/chat/stream:
+    post:
+      tags: [agent]
+      summary: Agent SSE 流式（别名）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentRequest"
+      responses:
+        "200":
+          description: SSE
+          content:
+            text/event-stream:
+              schema:
+                type: string
+
+  /v1/agent/processes/running:
+    get:
+      tags: [agent]
+      summary: 运行中的 Agent 任务列表
+      parameters:
+        - name: mode_id
+          in: query
+          schema:
+            type: string
+          required: false
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result_RunningList"
+
+  /v1/agent/cancel/{session_id}:
+    post:
+      tags: [agent]
+      summary: 请求取消某会话的执行
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result_Empty"
+
+  /v1/rag/query:
+    post:
+      tags: [rag]
+      summary: RAG 查询流水线
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RAGRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result_RAGResponse"
+
+  /v1/rag/ingest:
+    post:
+      tags: [rag]
+      summary: 文档入库
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IngestRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result_IngestResponse"
+
+  /v1/rag/indices:
+    get:
+      tags: [rag]
+      summary: 列出索引分区
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result_IndexInfoList"
+
+  /v1/rag/indices/{mode_id}:
+    delete:
+      tags: [rag]
+      summary: 按 mode 删除索引
+      parameters:
+        - name: mode_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result_Empty"
+
+  /v1/mcp/tools:
+    get:
+      tags: [mcp]
+      summary: 列出工具
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result_ToolInfoList"
+
+  /v1/mcp/tools/call:
+    post:
+      tags: [mcp]
+      summary: 调用工具
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ToolCallRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result_ToolCallResponse"
+
+  /v1/file/process:
+    post:
+      tags: [file]
+      summary: 处理本地文件（JSON 请求体）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result_Object"
+
+  /v1/file/upload:
+    post:
+      tags: [file]
+      summary: 上传文件 multipart
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result_Object"
+
+  /v1/system/open:
+    post:
+      tags: [system]
+      summary: 打开本地资源（URL/文件等，服务端环境相关）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpenResourceRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Result_Object"
+
+components:
+  schemas:
+    ResultBase:
+      type: object
+      properties:
+        success:
+          type: boolean
+        code:
+          type: integer
+        message:
+          type: string
+        timestamp:
+          type: integer
+          format: int64
+
+    Result_Health:
+      allOf:
+        - $ref: "#/components/schemas/ResultBase"
+        - type: object
+          properties:
+            data:
+              type: object
+              additionalProperties: true
+
+    Result_Ready:
+      allOf:
+        - $ref: "#/components/schemas/ResultBase"
+        - type: object
+          properties:
+            data:
+              type: object
+              additionalProperties: true
+
+    Result_Empty:
+      allOf:
+        - $ref: "#/components/schemas/ResultBase"
+        - type: object
+          properties:
+            data:
+              nullable: true
+
+    Result_Object:
+      allOf:
+        - $ref: "#/components/schemas/ResultBase"
+        - type: object
+          properties:
+            data:
+              type: object
+              additionalProperties: true
+
+    AgentRequest:
+      type: object
+      required: [session_id, message]
+      properties:
+        session_id:
+          type: string
+        mode_id:
+          type: string
+          default: general
+        message:
+          type: string
+        strategy:
+          type: string
+          description: react | plan_execute | supervisor | ... | null 自动路由
+          nullable: true
+        stream:
+          type: boolean
+          default: true
+        max_iterations:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 15
+        tools:
+          type: array
+          items:
+            type: string
+          nullable: true
+        context:
+          type: object
+          additionalProperties: true
+
+    AgentStep:
+      type: object
+      additionalProperties: true
+
+    AgentResponse:
+      type: object
+      required: [session_id, answer, strategy]
+      properties:
+        session_id:
+          type: string
+        answer:
+          type: string
+        strategy:
+          type: string
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentStep"
+        total_tokens:
+          type: integer
+        total_latency_ms:
+          type: number
+
+    Result_AgentResponse:
+      allOf:
+        - $ref: "#/components/schemas/ResultBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/AgentResponse"
+
+    Result_RunningList:
+      allOf:
+        - $ref: "#/components/schemas/ResultBase"
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+
+    RAGRequest:
+      type: object
+      required: [query]
+      properties:
+        query:
+          type: string
+        mode_id:
+          type: string
+          default: general
+        session_id:
+          type: string
+          default: ""
+        top_k:
+          type: integer
+          minimum: 1
+          maximum: 50
+          default: 5
+        retrieval_method:
+          type: string
+        rerank:
+          type: boolean
+          default: true
+        filters:
+          type: object
+          additionalProperties: true
+        min_score:
+          type: number
+          minimum: 0
+          maximum: 1
+          default: 0
+
+    RAGChunk:
+      type: object
+      additionalProperties: true
+
+    RAGResponse:
+      type: object
+      properties:
+        chunks:
+          type: array
+          items:
+            $ref: "#/components/schemas/RAGChunk"
+        answer:
+          type: string
+        query_classification:
+          type: string
+        rewritten_query:
+          type: string
+        trace:
+          type: object
+          nullable: true
+          additionalProperties: true
+
+    Result_RAGResponse:
+      allOf:
+        - $ref: "#/components/schemas/ResultBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/RAGResponse"
+
+    IngestRequest:
+      type: object
+      additionalProperties: true
+
+    IngestResponse:
+      type: object
+      additionalProperties: true
+
+    Result_IngestResponse:
+      allOf:
+        - $ref: "#/components/schemas/ResultBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/IngestResponse"
+
+    IndexInfo:
+      type: object
+      additionalProperties: true
+
+    Result_IndexInfoList:
+      allOf:
+        - $ref: "#/components/schemas/ResultBase"
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: "#/components/schemas/IndexInfo"
+
+    ToolInfo:
+      type: object
+      additionalProperties: true
+
+    Result_ToolInfoList:
+      allOf:
+        - $ref: "#/components/schemas/ResultBase"
+        - type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: "#/components/schemas/ToolInfo"
+
+    ToolCallRequest:
+      type: object
+      additionalProperties: true
+
+    ToolCallResponse:
+      type: object
+      additionalProperties: true
+
+    Result_ToolCallResponse:
+      allOf:
+        - $ref: "#/components/schemas/ResultBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/ToolCallResponse"
+
+    OpenResourceRequest:
+      type: object
+      properties:
+        resources:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+              value:
+                type: string
+              name:
+                type: string

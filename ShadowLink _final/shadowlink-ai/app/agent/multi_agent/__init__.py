@@ -1,0 +1,1 @@
+"""MultiAgent orchestration: Supervisor pattern."""

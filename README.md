@@ -155,3 +155,4 @@ ShadowLink/
 - **Gateway/Backend**: Java, Spring Boot, Spring Security, MyBatis-Plus  
 - **AI Service**: FastAPI, LangGraph/LangChain, FAISS, MCP, 多模型 Provider  
 - **Desktop**: Electron, PyQt（历史/兼容链路）
+
